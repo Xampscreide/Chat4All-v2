@@ -1,0 +1,12 @@
+docker-compose up -d --build --scale chat_api=1 --scale grpc_server=1 --scale chat_worker=1 --scale outbox_worker=1
+docker-compose down -v
+
+docker logs teste-chat_worker-1
+docker logs teste-chat_api-1
+docker logs teste-grpc_server-1
+docker logs teste-outbox_worker-1
+docker logs auto_heal_monitor
+
+dd if=/dev/zero of=arquivo_teste_1.9gb.bin bs=1M count=1900 status=progress
+
+python -m grpc_tools.protoc --proto_path=. --python_out=. --grpc_python_out=. chat.proto

@@ -1,0 +1,223 @@
+syntax = "proto3";
+package chat;
+
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/empty.proto";
+
+//
+// Authentication / User
+//
+message LoginRequest {
+  string username = 1;
+}
+message LoginResponse {
+  string user_id = 1;
+  string username = 2;
+  string token = 3;
+}
+
+//
+// Stream messages (client <-> server)
+//
+message ClientEvent {
+  enum Kind {
+    UNKNOWN = 0;
+    HEARTBEAT = 1;    // client -> server (keeps connection alive; PONG)
+    SEND_MESSAGE = 2; // client -> server (send text)
+    PONG = 3;         // client -> server (reply to PING)
+  }
+  Kind kind = 1;
+
+  // used for SEND_MESSAGE
+  string op_id = 10;            // optional client op id for ack
+  string conversation_id = 11;  // optional (server may create)
+  string to_username = 12;      // optional (for private send)
+  string text = 13;
+
+  // heartbeat ts
+  google.protobuf.Timestamp ts = 20;
+}
+
+message ServerEvent {
+  enum Kind {
+    UNKNOWN = 0;
+    PING = 1;         // server -> client heartbeat
+    ACK = 2;          // ack for client op
+    INCOMING = 3;     // incoming message pushed
+    UPLOAD_INSTRUCTIONS = 4; // presigned url info
+    ERROR = 5;
+  }
+  Kind kind = 1;
+
+  // incoming message payload
+  string message_id = 10;
+  string conversation_id = 11;
+  string from_user = 12;
+  string text = 13;
+  string file_id = 14;
+  int64 file_size = 15;
+  string file_url = 16;
+  google.protobuf.Timestamp sent_at = 17;
+  google.protobuf.Timestamp created_at = 18;
+
+  // ack fields
+  string op_id = 30;
+  bool ok = 31;
+  string reason = 32;
+
+  // ping timestamp
+  google.protobuf.Timestamp ts = 40;
+}
+
+//
+// Messaging unary helpers
+//
+message SendPrivateRequest {
+  string target_username = 1;
+  string conversation_id = 2;
+  string text = 3;
+  bool outbox = 10;
+}
+message SendGroupRequest {
+  string group_name = 1;
+  string conversation_id = 2;
+  string text = 3;
+  bool outbox = 10;
+}
+message SendResponse {
+  bool ok = 1;
+  string reason = 2;
+  string message_id = 3;
+}
+
+//
+// Delivery RPC for workers -> gRPC server (internal)
+//
+message DeliverRequest {
+  string message_id = 1;
+  string target_user_id = 2;
+  string conversation_id = 3;
+  string from_user = 4;
+  string text = 5;
+  string file_id = 6;
+  string file_url = 7;
+  google.protobuf.Timestamp sent_at = 8;
+  string file_size = 9;
+  bool outbox = 10;
+  google.protobuf.Timestamp created_at = 11;
+}
+message DeliverAck {
+  bool ok = 1;
+  string reason = 2;
+}
+
+//
+// File upload (presigned)
+//
+message FileUploadInitRequest {
+  string filename = 1;
+  string content_type = 2;
+  int64 expected_size = 3;
+}
+message FileUploadInstructions {
+  string file_id = 1;
+  string upload_url = 2;
+  string method = 3; // e.g., "PUT"
+  int32 expires_in = 4;
+}
+message FileUploadFinishRequest {
+  string file_id = 1;
+  string conversation_id = 2;
+  string target_username = 3; // for private
+  string group_name = 4;      // for group
+  string checksum = 5;
+}
+message FileUploadFinishResponse {
+  string file_id = 1;
+  string file_url = 2;
+  bool ok = 3;
+  string reason = 4;
+}
+
+//
+// Presence update (message payload format written to Kafka)
+//
+message PresenceUpdate {
+  string user_id = 1;
+  bool online = 2;
+  string grpc_server = 3;
+  google.protobuf.Timestamp ts = 4;
+}
+
+//
+// Services
+//
+service ChatSession {
+  // client opens long-lived bidi stream; client must provide metadata: authorization: Bearer <token>
+  rpc Connect(stream ClientEvent) returns (stream ServerEvent);
+
+  // internal unary RPC: workers call this to deliver to the server instance that holds the target session
+  rpc DeliverMessage(DeliverRequest) returns (DeliverAck);
+}
+
+service UserService {
+  rpc Login(LoginRequest) returns (LoginResponse);
+}
+
+service MessagingService {
+  rpc SendPrivate(SendPrivateRequest) returns (SendResponse);
+  rpc SendGroup(SendGroupRequest) returns (SendResponse);
+}
+
+service FileService {
+  // initiate presigned upload (server will call API /v1/files/initiate)
+  rpc RequestFileUploadPrivate(FileUploadInitRequest) returns (FileUploadInstructions);
+  rpc RequestFileUploadGroup(FileUploadInitRequest) returns (FileUploadInstructions);
+
+  // client calls after uploading to MinIO: server calls API /v1/files/complete and creates the message
+  rpc FinishFileUpload(FileUploadFinishRequest) returns (FileUploadFinishResponse);
+}
+
+//
+// Groups
+//
+message CreateGroupRequest {
+  string group_name = 1;
+  repeated string members = 2; // usernames
+}
+
+message CreateGroupResponse {
+  bool ok = 1;
+  string reason = 2;
+  string group_id = 3;
+}
+
+service GroupService {
+  rpc CreateGroup(CreateGroupRequest) returns (CreateGroupResponse);
+}
+
+
+//
+// RequisitarMensagens
+//
+
+message ListSentMessagesRequest { string username = 1; }
+
+message ListReceivedMessagesRequest { string username = 1; }
+
+message SentMessage {
+  string message_id = 1;
+  string conversation_id = 2;
+  string status = 3;
+  string text = 4;
+  string file_id = 5;
+  int64 created_at = 6;
+  repeated string Destino = 7;
+}
+
+message ListSentMessagesResponse { repeated SentMessage messages = 1; }
+
+service AdminService {
+  rpc ListSentMessages(ListSentMessagesRequest) returns (ListSentMessagesResponse);
+  rpc ListReceivedMessages(ListReceivedMessagesRequest) returns (ListSentMessagesResponse);
+}

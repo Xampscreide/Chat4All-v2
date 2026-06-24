@@ -1,0 +1,133 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": "-- Grafana --",
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "links": [],
+  "panels": [
+
+    {
+      "type": "stat",
+      "title": "Brokers Online",
+      "datasource": null,
+      "targets": [
+        {
+          "expr": "kafka_brokers",
+          "refId": "A"
+        }
+      ],
+      "gridPos": { "x": 0, "y": 0, "w": 4, "h": 4 }
+    },
+    {
+      "type": "stat",
+      "title": "Total Tópicos",
+      "targets": [
+        {
+          "expr": "count(kafka_topic_partitions)",
+          "refId": "A"
+        }
+      ],
+      "gridPos": { "x": 4, "y": 0, "w": 4, "h": 4 }
+    },
+    {
+      "type": "stat",
+      "title": "Total Partições",
+      "targets": [
+        {
+          "expr": "sum(kafka_topic_partitions)",
+          "refId": "A"
+        }
+      ],
+      "gridPos": { "x": 8, "y": 0, "w": 4, "h": 4 }
+    },
+
+    {
+      "type": "graph",
+      "title": "Lag por Consumer Group",
+      "targets": [
+        {
+          "expr": "sum(kafka_consumergroup_lag) by (consumergroup)",
+          "legendFormat": "{{consumergroup}}",
+          "refId": "A"
+        }
+      ],
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 }
+    },
+
+    {
+      "type": "graph",
+      "title": "Mensagens por segundo (msg/s)",
+      "targets": [
+        {
+          "expr": "sum(rate(kafka_topic_partition_current_offset[1m])) by (topic)",
+          "legendFormat": "{{topic}}",
+          "refId": "A"
+        }
+      ],
+      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 8 }
+    },
+
+    {
+      "type": "graph",
+      "title": "Throughput (offset growth)",
+      "targets": [
+        {
+          "expr": "sum(irate(kafka_topic_partition_current_offset[5m])) by (topic)",
+          "legendFormat": "{{topic}}",
+          "refId": "A"
+        }
+      ],
+      "gridPos": { "x": 0, "y": 20, "w": 12, "h": 8 }
+    },
+
+    {
+      "type": "graph",
+      "title": "Partition leader e ISR",
+      "targets": [
+        {
+          "expr": "kafka_topic_partition_in_sync_replica",
+          "legendFormat": "{{topic}}-{{partition}} ISR",
+          "refId": "A"
+        },
+        {
+          "expr": "kafka_topic_partition_leader",
+          "legendFormat": "{{topic}}-{{partition}} Leader",
+          "refId": "B"
+        }
+      ],
+      "gridPos": { "x": 0, "y": 28, "w": 12, "h": 8 }
+    },
+
+    {
+      "type": "table",
+      "title": "Lag Detalhado (por group/topic/partition)",
+      "targets": [
+        {
+          "expr": "kafka_consumergroup_lag",
+          "refId": "A"
+        }
+      ],
+      "gridPos": { "x": 0, "y": 36, "w": 12, "h": 10 }
+    }
+
+  ],
+
+  "refresh": "5s",
+  "schemaVersion": 36,
+  "style": "dark",
+  "tags": ["kafka", "monitoring", "messaging"],
+  "title": "Kafka Monitoring – Chat System",
+  "version": 1
+}

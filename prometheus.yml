@@ -1,0 +1,77 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: "chat_api"
+    docker_sd_configs:
+      - host: unix:///var/run/docker.sock
+    relabel_configs:
+      - source_labels: [__meta_docker_container_label_service]
+        regex: chat_api
+        action: keep
+      - source_labels: [__meta_docker_container_port_private]
+        regex: 8000
+        action: keep
+      - source_labels: [__address__]
+        regex: (.*)
+        replacement: $1:8000
+        target_label: __address__
+      - source_labels: [__meta_docker_container_name]
+        target_label: instance
+
+  - job_name: "grpc_server"
+    docker_sd_configs:
+      - host: unix:///var/run/docker.sock
+    relabel_configs:
+      - source_labels: [__meta_docker_container_label_service]
+        regex: grpc_server
+        action: keep
+      - source_labels: [__meta_docker_container_port_private]
+        regex: 8085                # ou 8002 — a porta interna do seu container
+        action: keep
+      - source_labels: [__address__]
+        regex: (.*)
+        replacement: $1:8085       # mesma porta acima
+        target_label: __address__
+      - source_labels: [__meta_docker_container_name]
+        target_label: instance
+
+  - job_name: "chat_worker"
+    docker_sd_configs:
+      - host: unix:///var/run/docker.sock
+    relabel_configs:
+      - source_labels: [__meta_docker_container_label_service]
+        regex: chat_worker
+        action: keep
+      - source_labels: [__meta_docker_container_port_private]
+        regex: 8001
+        action: keep
+      - source_labels: [__address__]
+        regex: (.*)
+        replacement: $1:8001
+        target_label: __address__
+      - source_labels: [__meta_docker_container_name]
+        target_label: instance
+
+  # MongoDB exporter, MinIO e Kafka permanecem iguais
+  - job_name: "mongodb"
+    docker_sd_configs:
+      - host: unix:///var/run/docker.sock
+    relabel_configs:
+      - source_labels: [__meta_docker_container_label_service]
+        regex: mongodb_exporter
+        action: keep
+      - source_labels: [__address__]
+        replacement: $1:9216
+        target_label: __address__
+      - source_labels: [__meta_docker_container_name]
+        target_label: instance
+
+  - job_name: "minio"
+    metrics_path: /minio/v2/metrics/cluster
+    static_configs:
+      - targets: ["minio1:9000"]
+
+  - job_name: "kafka"
+    static_configs:
+      - targets: ["localhost:7071"]
